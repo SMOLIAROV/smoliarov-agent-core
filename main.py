@@ -1,9 +1,9 @@
 import asyncio
 
+from runtime.agents.agent import Agent
 from runtime.chat.console import ConsoleChat
 from runtime.config import MODEL
 from runtime.llm.ollama import OllamaClient
-from runtime.agents.agent import Agent
 
 
 async def main() -> None:

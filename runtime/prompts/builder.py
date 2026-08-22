@@ -1,7 +1,7 @@
+from .about import ABOUT
 from .allowed_scope import ALLOWED_SCOPE
 from .language import LANGUAGE
 from .rules import RULES
-from .about import ABOUT
 from .solutions import SOLUTIONS
 from .tone import TONE
 

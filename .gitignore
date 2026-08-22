@@ -1,6 +1,17 @@
-.venv/
+# Python
 __pycache__/
-*.pyc
+*.py[cod]
+*.pyo
+
+# Virtual env
+.venv/
+venv/
+
+# Environment
 .env
+
+# IDE
 .idea/
-.vscode/
+
+# Ruff
+.ruff_cache/
