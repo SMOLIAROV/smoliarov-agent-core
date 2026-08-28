@@ -1,22 +1,41 @@
-from .about import ABOUT
-from .allowed_scope import ALLOWED_SCOPE
-from .language import LANGUAGE
-from .rules import RULES
-from .solutions import SOLUTIONS
-from .tone import TONE
+from runtime.prompts.system import *
+from runtime.prompts.company import *
+
+
+def build_company_prompt() -> str:
+    return f"""
+    {ABOUT}
+    
+    {SOLUTIONS}
+    
+    {PRICING}
+    """.strip()
 
 
 def build_system_prompt() -> str:
     return f"""
-    {RULES}
+    # SYSTEM INSTRUCTIONS (PERSONALITY & RULES)
+    
+    {IDENTITY}
 
-    {LANGUAGE}
+    {PURPOSE}
+    
+    {CONVERSION}
+    
+    {CONVERSION_EXAMPLES}
 
     {TONE}
-
-    {ALLOWED_SCOPE}
-
-    {ABOUT}
-
-    {SOLUTIONS}
+    
+    {LANGUAGE}
+    
+    {SCOPE}
+    
+    {BOUNDARIES}
+    
+    {VALUES}
+    
+    # COMPANY KNOWLEDGE BASE
+    
+    {build_company_prompt()}
+    
     """.strip()
