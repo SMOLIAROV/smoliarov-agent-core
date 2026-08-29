@@ -4,6 +4,18 @@ from pydantic import computed_field
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 
+class AuthSettings(BaseSettings):
+    model_config = SettingsConfigDict(
+        env_prefix="AUTH__",
+        env_file=".env",
+        env_file_encoding="utf-8",
+        extra="ignore",
+    )
+
+    TOKEN_SECRET: Optional[str] = None
+    TOKEN_TTL_DAYS: int = 1
+
+
 class RedisSettings(BaseSettings):
     model_config = SettingsConfigDict(
         env_prefix="REDIS__",
@@ -56,7 +68,11 @@ class Settings(BaseSettings):
         extra="ignore",
     )
 
+    WIDGET_URL: Optional[str] = None
+    AUTH_TOKEN_SECRET: Optional[str] = None
+
     DB: DatabaseSettings = DatabaseSettings()
     REDIS: RedisSettings = RedisSettings()
+    AUTH: AuthSettings = AuthSettings()
 
 settings = Settings()

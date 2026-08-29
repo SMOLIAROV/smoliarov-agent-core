@@ -26,11 +26,12 @@ dependencies = [
 
     # Validation & Settings
     "pydantic-settings>=2.15.0",
+    "pydantic[email]>=2.13.5",
 ]
 
 [project.optional-dependencies]
 dev = [
-    "ruff>=0.16.4",
+    "ruff>=0.16.5",
     "pytest>=9.1.1",
 ]
 

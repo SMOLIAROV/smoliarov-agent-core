@@ -1,4 +1,4 @@
-from api.endpoints.chat.repositories import ChatRepository
+from api.endpoints.v1.chat.repositories import ChatRepository
 from runtime.agents.agent import Agent
 from runtime.config import MODEL
 from runtime.llm.ollama import OllamaClient
