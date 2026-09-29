@@ -9,9 +9,27 @@ venv/
 
 # Environment
 .env
+.env.test
 
 # IDE
 .idea/
+.vscode/
 
 # Ruff
 .ruff_cache/
+
+# Pytest
+.pytest_cache/
+.coverage
+.coverage.*
+htmlcov/
+coverage.xml
+
+# Setuptools
+*.egg-info/
+*.egg
+build/
+dist/
+
+# Windows weirdness
+nul

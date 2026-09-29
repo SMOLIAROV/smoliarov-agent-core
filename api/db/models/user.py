@@ -1,20 +1,23 @@
 import uuid
 from datetime import datetime
-
-from uuid6 import uuid7
-from sqlalchemy import UUID, String, DateTime, func
-from sqlalchemy.orm import Mapped, mapped_column, relationship
-
-from ..base import Base
-
 from typing import TYPE_CHECKING, Optional
 
+from sqlalchemy import UUID, DateTime, Index, String, func, text
+from sqlalchemy.orm import Mapped, mapped_column, relationship
+from uuid6 import uuid7
+
+from api.db.base import Base
+
 if TYPE_CHECKING:
-    from api.db.models import Session
+    from api.db.models.session import Session
 
 
 class User(Base):
     __tablename__ = "users"
+
+    __table_args__ = (
+        Index("uq_users_email_lower", text("lower(email)"), unique=True),
+    )
 
     id: Mapped[uuid.UUID] = mapped_column(
         UUID(as_uuid=True), primary_key=True, default=uuid7

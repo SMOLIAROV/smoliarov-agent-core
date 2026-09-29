@@ -1,5 +1,5 @@
 from .about import ABOUT
-from .solutions import SOLUTIONS
 from .pricing import PRICING
+from .solutions import SOLUTIONS
 
 __all__ = ['ABOUT', 'SOLUTIONS', 'PRICING',]

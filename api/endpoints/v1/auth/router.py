@@ -1,31 +1,45 @@
 from fastapi import APIRouter, Depends, Request
-from sqlalchemy.orm import Session
+from sqlalchemy.orm import Session as DBSession
 
 from api.core.security.dependencies import get_current_session
 from api.db.base import get_db
-from api.endpoints.v1.auth.schemas import AuthOut, AuthIn, AuthVerificationOut
-from api.endpoints.v1.auth.services import AuthService
-
-
-router = APIRouter(
-    prefix="/auth",
-    tags=["auth"]
+from api.db.models.session import Session
+from api.endpoints.v1.auth.schemas import (
+    AuthIn,
+    AuthOut,
+    AuthStatusOut,
+    SessionValidationOut,
+    VerificationIn,
 )
+from api.endpoints.v1.auth.services.facade import AuthService
+
+router = APIRouter(prefix="/auth", tags=["auth"])
 
 
-@router.post("")
+@router.post("", response_model=AuthOut | AuthStatusOut)
 def authenticate(
     request: Request,
     data: AuthIn,
-    db: Session = Depends(get_db),
-) -> AuthOut | AuthVerificationOut:
-    return AuthService(db).authenticate(request, data.email)
+    db: DBSession = Depends(get_db),
+) -> AuthOut | AuthStatusOut:
+    if data.email is not None:
+        return AuthService(db).authenticate_with_email(email=data.email)
+    return AuthService(db).authenticate_anonymous(request=request)
 
 
-@router.post("/validate")
+@router.post("/verif", response_model=AuthOut)
+def verification(
+    request: Request,
+    data: VerificationIn,
+    db: DBSession = Depends(get_db),
+) -> AuthOut:
+    return AuthService(db).verification_email(
+        request=request, email=data.email, user_code=data.code,
+    )
+
+
+@router.post("/validate", response_model=SessionValidationOut)
 def validate_session(
     _session: Session = Depends(get_current_session),
-):
-    return {
-        "valid": True,
-    }
+) -> SessionValidationOut:
+    return SessionValidationOut(valid=True)

@@ -2,7 +2,7 @@ from logging.config import fileConfig
 
 from sqlalchemy import engine_from_config, pool
 
-import api.db.models # noqa: F401
+import api.db.models  # noqa: F401
 from alembic import context
 from api.core.config import settings
 from api.db.base import Base

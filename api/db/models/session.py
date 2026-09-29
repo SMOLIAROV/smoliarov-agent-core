@@ -1,21 +1,20 @@
 import uuid
+from datetime import datetime
+from typing import TYPE_CHECKING, Optional
+
+from sqlalchemy import UUID, DateTime, ForeignKey, String, func
+from sqlalchemy.dialects.postgresql import INET
+from sqlalchemy.orm import Mapped, mapped_column, relationship
 from uuid6 import uuid7
 
-from sqlalchemy import UUID, String, DateTime, func, ForeignKey
-from sqlalchemy.orm import Mapped, mapped_column, relationship
-from sqlalchemy.dialects.postgresql import INET
-
-from ..base import Base
-from typing import TYPE_CHECKING, Optional
-from datetime import datetime
-
+from api.db.base import Base
 
 if TYPE_CHECKING:
-    from api.db.models import User
+    from api.db.models.user import User
 
 
 class Session(Base):
-    __tablename__ = 'sessions'
+    __tablename__ = "sessions"
 
     id: Mapped[uuid.UUID] = mapped_column(
         UUID(as_uuid=True), primary_key=True, default=uuid7
@@ -38,7 +37,7 @@ class Session(Base):
     )
     user_id: Mapped[uuid.UUID] = mapped_column(
         UUID(as_uuid=True),
-        ForeignKey("users.id"),
+        ForeignKey("users.id", ondelete="CASCADE"),
         nullable=False,
         index=True,
     )

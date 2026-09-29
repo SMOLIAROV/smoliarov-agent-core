@@ -3,7 +3,6 @@ from sqlalchemy.orm import DeclarativeBase, sessionmaker
 
 from ..core.config import settings
 
-
 engine = create_engine(settings.DB.URL)
 
 SessionFactory = sessionmaker(

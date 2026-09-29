@@ -1,5 +1,15 @@
-from runtime.prompts.system import *
-from runtime.prompts.company import *
+from runtime.prompts.company import ABOUT, PRICING, SOLUTIONS
+from runtime.prompts.system import (
+    BOUNDARIES,
+    CONVERSION,
+    CONVERSION_EXAMPLES,
+    IDENTITY,
+    LANGUAGE,
+    PURPOSE,
+    SCOPE,
+    TONE,
+    VALUES,
+)
 
 
 def build_company_prompt() -> str:
