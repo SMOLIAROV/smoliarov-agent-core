@@ -4,5 +4,5 @@ from dotenv import load_dotenv
 
 load_dotenv()
 
-MODEL = "qwen2.5:7b"
+MODEL = "qwen3:8b"
 OLLAMA_HOST = os.getenv("OLLAMA_HOST")

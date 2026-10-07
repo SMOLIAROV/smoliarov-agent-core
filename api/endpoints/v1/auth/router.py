@@ -8,6 +8,7 @@ from api.endpoints.v1.auth.schemas import (
     AuthIn,
     AuthOut,
     AuthStatusOut,
+    ResendVerificationCodeIn,
     SessionValidationOut,
     VerificationIn,
 )
@@ -36,6 +37,13 @@ def verification(
     return AuthService(db).verification_email(
         request=request, email=data.email, user_code=data.code,
     )
+
+@router.post("/resend", response_model=AuthStatusOut)
+def resend_verification_code(
+    data: ResendVerificationCodeIn,
+    db: DBSession = Depends(get_db),
+) -> AuthStatusOut:
+    return AuthService(db).resend_verification_code(email=data.email)
 
 
 @router.post("/validate", response_model=SessionValidationOut)

@@ -72,6 +72,7 @@ class Settings(BaseSettings):
     WIDGET_URL: Optional[str] = None
     AUTH_TOKEN_SECRET: Optional[str] = None
     CODE_TTL: timedelta = timedelta(minutes=5)
+    VERIFICATION_CODE_INTERVAL: timedelta = timedelta(seconds=30)
 
     DB: DatabaseSettings = DatabaseSettings()
     REDIS: RedisSettings = RedisSettings()

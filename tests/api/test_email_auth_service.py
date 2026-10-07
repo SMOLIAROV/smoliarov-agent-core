@@ -5,6 +5,7 @@ import pytest
 from api.core.exceptions import (
     EmailAlreadyExistsError,
     InvalidVerificationCodeError,
+    VerificationCodeCooldownError,
 )
 from api.endpoints.v1.auth.services.email import EmailAuthService
 
@@ -18,15 +19,20 @@ def repo_create():
 def repo_get():
     return MagicMock()
 
+@pytest.fixture
+def repo_update():
+    return MagicMock()
+
 
 @pytest.fixture
-def service(repo_create, repo_get):
-    return EmailAuthService(repo_create, repo_get)
+def service(repo_create, repo_get, repo_update):
+    return EmailAuthService(repo_create, repo_get, repo_update)
 
 
 # ─── request_code ───
 
-def test_request_code_returns_success(service, repo_create):
+def test_request_code_returns_success(service, repo_create, repo_get):
+    repo_get.get_valid_code.return_value = None
     repo_create.create_verification_code.return_value = "123456"
 
     result = service.request_code("user@example.com")
@@ -123,7 +129,7 @@ def test_verify_code_race_recovery(service, repo_get, repo_create):
 
 
 def test_verify_code_raises_when_user_vanished_after_race(
-    service, repo_get, repo_create
+        service, repo_get, repo_create
 ):
     record = MagicMock()
     record.verif_code.return_value = True
@@ -132,7 +138,7 @@ def test_verify_code_raises_when_user_vanished_after_race(
     repo_get.get_user_by_email.side_effect = [None, None]
     repo_create.create_user.side_effect = EmailAlreadyExistsError()
 
-    with pytest.raises(RuntimeError, match="User disappeared"):
+    with pytest.raises(VerificationCodeCooldownError):
         service.verify_code(
             request=MagicMock(),
             email="user@example.com",

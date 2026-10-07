@@ -1,17 +1,10 @@
 import os
 
-from fastapi import FastAPI, Request, status
+from fastapi import FastAPI, Request
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
 
-from api.core.exceptions import (
-    DomainError,
-    EmailAlreadyExistsError,
-    InvalidVerificationCodeError,
-    SessionExpiredError,
-    SessionNotFoundError,
-    SessionRevokedError,
-)
+from api.core.exceptions import DomainError
 from api.endpoints.v1.router import router as api_router
 
 app = FastAPI(
@@ -35,16 +28,9 @@ app.add_middleware(
 app.include_router(api_router, prefix="/v1")
 
 
-_ERROR_STATUS: dict[type[DomainError], int] = {
-    EmailAlreadyExistsError: status.HTTP_409_CONFLICT,
-    InvalidVerificationCodeError: status.HTTP_400_BAD_REQUEST,
-    SessionNotFoundError: status.HTTP_401_UNAUTHORIZED,
-    SessionRevokedError: status.HTTP_401_UNAUTHORIZED,
-    SessionExpiredError: status.HTTP_401_UNAUTHORIZED,
-}
-
-
 @app.exception_handler(DomainError)
 async def domain_error_handler(request: Request, exc: DomainError) -> JSONResponse:
-    code = _ERROR_STATUS.get(type(exc), status.HTTP_500_INTERNAL_SERVER_ERROR)
-    return JSONResponse(status_code=code, content={"detail": str(exc)})
+    return JSONResponse(
+        status_code=exc.status_code,
+        content={"detail": str(exc)},
+    )
