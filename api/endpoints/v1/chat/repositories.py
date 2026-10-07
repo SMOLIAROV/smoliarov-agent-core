@@ -9,9 +9,7 @@ class ChatRepository:
         self.conversation_id = conversation_id
 
     async def get_history(self):
-        data = await async_redis.get(
-            f"{CacheChannels.CHAT}:{self.conversation_id}"
-        )
+        data = await async_redis.get(f"{CacheChannels.CHAT}:{self.conversation_id}")
 
         if data is None:
             return []

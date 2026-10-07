@@ -114,11 +114,7 @@ def test_validate_with_invalid_token_returns_401(client):
 
 def test_validate_expired_session_returns_401(client, db):
     token = _session_token(client)
-    session = (
-        db.query(Session)
-        .filter(Session.token_hash == hash_token(token))
-        .one()
-    )
+    session = db.query(Session).filter(Session.token_hash == hash_token(token)).one()
     session.expires_at = datetime.now(UTC) - timedelta(seconds=1)
     db.flush()
 
@@ -133,11 +129,7 @@ def test_validate_expired_session_returns_401(client, db):
 
 def test_validate_revoked_session_returns_401(client, db):
     token = _session_token(client)
-    session = (
-        db.query(Session)
-        .filter(Session.token_hash == hash_token(token))
-        .one()
-    )
+    session = db.query(Session).filter(Session.token_hash == hash_token(token)).one()
     session.revoked_at = datetime.now(UTC)
     db.flush()
 

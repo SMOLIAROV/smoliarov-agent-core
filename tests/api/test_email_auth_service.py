@@ -21,6 +21,7 @@ def repo_create():
 def repo_get():
     return MagicMock()
 
+
 @pytest.fixture
 def repo_update():
     return MagicMock()
@@ -32,6 +33,7 @@ def service(repo_create, repo_get, repo_update):
 
 
 # ─── request_code ───
+
 
 def test_request_code_returns_success(service, repo_create, repo_get):
     repo_get.get_valid_code.return_value = None
@@ -54,9 +56,7 @@ def test_request_code_rejects_resend_during_cooldown(service, repo_get):
     service.repo_update.revoke_verification_code.assert_not_called()
 
 
-def test_request_code_wraps_failure_when_no_active_code(
-    service, repo_create, repo_get
-):
+def test_request_code_wraps_failure_when_no_active_code(service, repo_create, repo_get):
     repo_get.get_valid_code.return_value = None
     failure = RuntimeError("database unavailable")
     repo_create.create_verification_code.side_effect = failure
@@ -67,9 +67,7 @@ def test_request_code_wraps_failure_when_no_active_code(
     assert error.value.__cause__ is failure
 
 
-def test_request_code_wraps_failure_when_resending(
-    service, repo_create, repo_get
-):
+def test_request_code_wraps_failure_when_resending(service, repo_create, repo_get):
     active_code = MagicMock()
     active_code.created_at = datetime.now(timezone.utc) - timedelta(minutes=1)
     repo_get.get_valid_code.return_value = active_code
@@ -85,6 +83,7 @@ def test_request_code_wraps_failure_when_resending(
 
 
 # ─── verify_code: error ───
+
 
 def test_verify_code_raises_when_no_record(service, repo_get):
     repo_get.get_valid_code.return_value = None
@@ -111,6 +110,7 @@ def test_verify_code_raises_when_check_fails(service, repo_get):
 
 
 # ─── verify_code: happy path ───
+
 
 def test_verify_code_existing_user(service, repo_get, repo_create):
     record = MagicMock()
@@ -172,7 +172,7 @@ def test_verify_code_race_recovery(service, repo_get, repo_create):
 
 
 def test_verify_code_raises_when_user_vanished_after_race(
-        service, repo_get, repo_create
+    service, repo_get, repo_create
 ):
     record = MagicMock()
     record.verif_code.return_value = True

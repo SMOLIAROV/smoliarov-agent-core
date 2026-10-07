@@ -11,11 +11,7 @@ class AuthGetRepository:
         self.db = db
 
     def get_user_by_email(self, email: str) -> Optional[User]:
-        return (
-            self.db.query(User)
-            .filter(User.email == email)
-            .first()
-        )
+        return self.db.query(User).filter(User.email == email).first()
 
     def get_valid_code(self, email: str) -> Optional[VerificationCode]:
         now = datetime.now(timezone.utc)

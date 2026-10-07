@@ -54,8 +54,7 @@ class AuthCreateRepository:
         plain_code = f"{secrets.randbelow(1_000_000):06d}"
 
         record = VerificationCode(
-            email=email,
-            code_hash=VerificationCode.hash_code(plain_code)
+            email=email, code_hash=VerificationCode.hash_code(plain_code)
         )
         self.db.add(record)
         self.db.flush()

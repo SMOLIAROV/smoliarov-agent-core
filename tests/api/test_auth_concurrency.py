@@ -54,9 +54,9 @@ def _cleanup_email(session_factory, email: str) -> None:
         session.query(User).filter(User.email == email).delete(
             synchronize_session=False
         )
-        session.query(VerificationCode).filter(
-            VerificationCode.email == email
-        ).delete(synchronize_session=False)
+        session.query(VerificationCode).filter(VerificationCode.email == email).delete(
+            synchronize_session=False
+        )
         session.commit()
     finally:
         session.close()

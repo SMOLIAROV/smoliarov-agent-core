@@ -30,12 +30,15 @@ class VerificationCode(Base):
     )
 
     id: Mapped[uuid.UUID] = mapped_column(
-        UUID(as_uuid=True), primary_key=True, default=uuid7,
+        UUID(as_uuid=True),
+        primary_key=True,
+        default=uuid7,
     )
     email: Mapped[str] = mapped_column(String(255), nullable=False)
     code_hash: Mapped[str] = mapped_column(String(60), nullable=False)
     used_at: Mapped[Optional[datetime]] = mapped_column(
-        DateTime(timezone=True), nullable=True,
+        DateTime(timezone=True),
+        nullable=True,
     )
     created_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True),
@@ -43,9 +46,7 @@ class VerificationCode(Base):
         nullable=False,
     )
     expires_at: Mapped[datetime] = mapped_column(
-        DateTime(timezone=True),
-        nullable=False,
-        default=default_expires_at
+        DateTime(timezone=True), nullable=False, default=default_expires_at
     )
     revoked_at: Mapped[Optional[datetime]] = mapped_column(
         DateTime(timezone=True),
@@ -58,4 +59,3 @@ class VerificationCode(Base):
 
     def verif_code(self, plain: str) -> bool:
         return bcrypt.checkpw(plain.encode(), self.code_hash.encode())
-

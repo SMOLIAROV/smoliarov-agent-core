@@ -17,7 +17,7 @@ from api.db.models.session import Session
 
 def get_current_session(
     credentials: HTTPAuthorizationCredentials = Depends(HTTPBearer()),
-    db: DBSession = Depends(get_db)
+    db: DBSession = Depends(get_db),
 ) -> Session:
     if credentials is None:
         raise SessionNotFoundError()
@@ -26,9 +26,7 @@ def get_current_session(
     token_hash = hash_token(token)
 
     record: Optional[Session] = (
-        db.query(Session)
-        .filter(Session.token_hash == token_hash)
-        .first()
+        db.query(Session).filter(Session.token_hash == token_hash).first()
     )
 
     if record is None:

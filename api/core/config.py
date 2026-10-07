@@ -32,10 +32,7 @@ class RedisSettings(BaseSettings):
     @computed_field
     @property
     def URL(self) -> str:
-        return (
-            f"redis://:{self.PASSWORD}"
-            f"@{self.HOST}:{self.PORT}/0"
-        )
+        return f"redis://:{self.PASSWORD}@{self.HOST}:{self.PORT}/0"
 
 
 class DatabaseSettings(BaseSettings):
@@ -77,5 +74,6 @@ class Settings(BaseSettings):
     DB: DatabaseSettings = DatabaseSettings()
     REDIS: RedisSettings = RedisSettings()
     AUTH: AuthSettings = AuthSettings()
+
 
 settings = Settings()

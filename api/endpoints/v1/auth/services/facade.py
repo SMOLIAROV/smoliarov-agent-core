@@ -30,12 +30,13 @@ class AuthService:
         return result
 
     def verification_email(
-        self, request: Request, email: str, user_code: str,
+        self,
+        request: Request,
+        email: str,
+        user_code: str,
     ) -> AuthOut:
         result: AuthOut = self.email.verify_code(
-            request=request,
-            email=email,
-            user_code=user_code
+            request=request, email=email, user_code=user_code
         )
         self.db.commit()
         return result

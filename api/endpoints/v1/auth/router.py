@@ -35,8 +35,11 @@ def verification(
     db: DBSession = Depends(get_db),
 ) -> AuthOut:
     return AuthService(db).verification_email(
-        request=request, email=data.email, user_code=data.code,
+        request=request,
+        email=data.email,
+        user_code=data.code,
     )
+
 
 @router.post("/resend", response_model=AuthStatusOut)
 def resend_verification_code(

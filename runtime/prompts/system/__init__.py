@@ -9,13 +9,13 @@ from .tone import TONE
 from .values import VALUES
 
 __all__ = [
-    'IDENTITY',
-    'PURPOSE',
-    'CONVERSION',
-    'CONVERSION_EXAMPLES',
-    'TONE',
-    'LANGUAGE',
-    'SCOPE',
-    'BOUNDARIES',
-    'VALUES',
+    "IDENTITY",
+    "PURPOSE",
+    "CONVERSION",
+    "CONVERSION_EXAMPLES",
+    "TONE",
+    "LANGUAGE",
+    "SCOPE",
+    "BOUNDARIES",
+    "VALUES",
 ]

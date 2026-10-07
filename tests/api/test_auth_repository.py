@@ -33,7 +33,9 @@ def _add_verification_code(
     db.flush()
     return record
 
+
 # ─── create_user ───
+
 
 def test_create_anonymous_user(db):
     repo = AuthCreateRepository(db)
@@ -75,6 +77,7 @@ def test_create_multiple_anonymous_users(db):
 
 # ─── get_user_by_email ───
 
+
 def test_get_user_by_email_returns_user(db):
     repo_create = AuthCreateRepository(db)
     repo_get = AuthGetRepository(db)
@@ -98,6 +101,7 @@ def test_get_user_by_email_returns_none(db):
 
 # ─── create_session ───
 
+
 def test_create_session_returns_token(db):
     from unittest.mock import MagicMock
 
@@ -116,6 +120,7 @@ def test_create_session_returns_token(db):
 
 # ─── create_verification_code ───
 
+
 def test_create_verification_code_returns_6_digit_string(db):
     repo = AuthCreateRepository(db)
 
@@ -133,13 +138,12 @@ def test_create_verification_code_saves_to_db(db):
     repo.create_verification_code("user@example.com")
     db.flush()
 
-    record = db.query(VerificationCode).filter_by(
-        email="user@example.com"
-    ).first()
+    record = db.query(VerificationCode).filter_by(email="user@example.com").first()
 
     assert record is not None
     assert record.code_hash.startswith("$2b$")
     assert record.used_at is None
+
 
 def test_create_user_reraises_non_unique_integrity_error(db):
     repo = AuthCreateRepository(db)
@@ -154,6 +158,7 @@ def test_create_user_reraises_non_unique_integrity_error(db):
 
 
 # ─── get_valid_code ───
+
 
 def test_get_valid_code_returns_active_record(db):
     repo_get = AuthGetRepository(db)
@@ -199,7 +204,8 @@ def test_get_valid_code_returns_newest_valid(db):
     repo_get = AuthGetRepository(db)
     now = datetime.now(timezone.utc)
     older = _add_verification_code(
-        db, created_at=now - timedelta(hours=1),
+        db,
+        created_at=now - timedelta(hours=1),
     )
     newer = _add_verification_code(db, created_at=now)
 
@@ -214,7 +220,8 @@ def test_get_valid_code_skips_used_and_returns_older_valid(db):
     repo_get = AuthGetRepository(db)
     now = datetime.now(timezone.utc)
     older_valid = _add_verification_code(
-        db, created_at=now - timedelta(hours=1),
+        db,
+        created_at=now - timedelta(hours=1),
     )
     _add_verification_code(
         db,

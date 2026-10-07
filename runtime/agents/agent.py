@@ -7,9 +7,7 @@ class Agent:
         self.llm = llm
 
     def run(
-        self,
-        messages: list[dict[str, str]],
-        message: str
+        self, messages: list[dict[str, str]], message: str
     ) -> tuple[str, list[dict[str, str]]]:
         if not messages:
             messages = [
@@ -19,17 +17,21 @@ class Agent:
                 }
             ]
 
-        messages.append({
-            "role": "user",
-            "content": message,
-        })
+        messages.append(
+            {
+                "role": "user",
+                "content": message,
+            }
+        )
 
         chunks = self.llm.chat(messages)
         answer = "".join(chunks)
 
-        messages.append({
-            "role": "assistant",
-            "content": answer,
-        })
+        messages.append(
+            {
+                "role": "assistant",
+                "content": answer,
+            }
+        )
 
         return answer, messages

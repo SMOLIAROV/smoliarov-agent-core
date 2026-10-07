@@ -23,7 +23,7 @@ class OllamaClient(LLMClient):
             options={
                 "num_predict": 128,
                 "temperature": 0.2,
-            }
+            },
         )
 
         for chunk in stream:

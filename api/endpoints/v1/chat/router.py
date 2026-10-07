@@ -6,9 +6,7 @@ from api.endpoints.v1.chat.schemas import ChatIn, ChatOut
 from api.endpoints.v1.chat.services import ChatService
 
 router = APIRouter(
-    prefix="/chat",
-    tags=["chat"],
-    dependencies=[Depends(get_current_session)]
+    prefix="/chat", tags=["chat"], dependencies=[Depends(get_current_session)]
 )
 
 

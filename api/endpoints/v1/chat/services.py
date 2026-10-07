@@ -23,4 +23,3 @@ class ChatService:
         await self.repo.save_history(messages)
 
         return answer
-
