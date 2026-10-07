@@ -49,6 +49,7 @@ jobs:
       DB__USER: ${{ secrets.PG_USER }}
       DB__PASSWORD: ${{ secrets.PG_PASSWORD }}
       DB__NAME: ${{ secrets.PG_DB }}
+      AUTH__TOKEN_SECRET: ${{ secrets.AUTH_TOKEN_SECRET }}
 
     steps:
       - name: Checkout
