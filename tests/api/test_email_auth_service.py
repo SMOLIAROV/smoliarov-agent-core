@@ -1,3 +1,4 @@
+from datetime import datetime, timedelta, timezone
 from unittest.mock import MagicMock
 
 import pytest
@@ -6,6 +7,7 @@ from api.core.exceptions import (
     EmailAlreadyExistsError,
     InvalidVerificationCodeError,
     VerificationCodeCooldownError,
+    VerificationCodeDeliveryError,
 )
 from api.endpoints.v1.auth.services.email import EmailAuthService
 
@@ -39,6 +41,47 @@ def test_request_code_returns_success(service, repo_create, repo_get):
 
     assert result.status == "success"
     repo_create.create_verification_code.assert_called_once_with("user@example.com")
+
+
+def test_request_code_rejects_resend_during_cooldown(service, repo_get):
+    active_code = MagicMock()
+    active_code.created_at = datetime.now(timezone.utc)
+    repo_get.get_valid_code.return_value = active_code
+
+    with pytest.raises(VerificationCodeCooldownError):
+        service.request_code("user@example.com")
+
+    service.repo_update.revoke_verification_code.assert_not_called()
+
+
+def test_request_code_wraps_failure_when_no_active_code(
+    service, repo_create, repo_get
+):
+    repo_get.get_valid_code.return_value = None
+    failure = RuntimeError("database unavailable")
+    repo_create.create_verification_code.side_effect = failure
+
+    with pytest.raises(VerificationCodeDeliveryError) as error:
+        service.request_code("user@example.com")
+
+    assert error.value.__cause__ is failure
+
+
+def test_request_code_wraps_failure_when_resending(
+    service, repo_create, repo_get
+):
+    active_code = MagicMock()
+    active_code.created_at = datetime.now(timezone.utc) - timedelta(minutes=1)
+    repo_get.get_valid_code.return_value = active_code
+    failure = RuntimeError("database unavailable")
+    repo_create.create_verification_code.side_effect = failure
+
+    with pytest.raises(VerificationCodeDeliveryError) as error:
+        service.request_code("user@example.com")
+
+    repo_update = service.repo_update
+    repo_update.revoke_verification_code.assert_called_once_with(active_code)
+    assert error.value.__cause__ is failure
 
 
 # ─── verify_code: error ───

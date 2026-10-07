@@ -1,4 +1,5 @@
 from datetime import UTC, datetime, timedelta
+from uuid import uuid4
 
 from api.core.security.token import hash_token
 from api.db.models import VerificationCode
@@ -25,6 +26,16 @@ def test_anonymous_auth_returns_token(client):
 
 def test_email_auth_returns_success(client):
     response = client.post("/v1/auth", json={"email": "user@example.com"})
+
+    assert response.status_code == 200
+    assert response.json() == {"status": "success"}
+
+
+def test_resend_verification_code_returns_success(client):
+    response = client.post(
+        "/v1/auth/resend",
+        json={"email": f"{uuid4()}@example.com"},
+    )
 
     assert response.status_code == 200
     assert response.json() == {"status": "success"}
