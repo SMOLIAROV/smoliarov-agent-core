@@ -1,11 +1,20 @@
 from datetime import UTC, datetime, timedelta
 from uuid import uuid4
 
+import pytest
+
+from api.core.errors import EmailAlreadyExistsError
+from api.core.errors.constants.codes import AuthCode, CommonCode, ValidationCode
 from api.core.security.token import hash_token
 from api.db.models import VerificationCode
 from api.db.models.session import Session
 from api.endpoints.v1.auth.repositories.AuthCreateRepository import (
     AuthCreateRepository,
+)
+
+PROTECTED_ENDPOINTS = (
+    pytest.param("/v1/chat", {"conversation_id": "conv", "message": "hi"}, id="chat"),
+    pytest.param("/v1/auth/validate", None, id="auth-validate"),
 )
 
 
@@ -15,7 +24,40 @@ def _session_token(client) -> str:
     return response.json()["session_token"]
 
 
-def test_anonymous_auth_returns_token(client):
+def _assert_no_legacy_error_fields(value):
+    if isinstance(value, dict):
+        for key in ("detail", "input", "msg", "type"):
+            assert key not in value
+        for nested_value in value.values():
+            _assert_no_legacy_error_fields(nested_value)
+    elif isinstance(value, list):
+        for nested_value in value:
+            _assert_no_legacy_error_fields(nested_value)
+
+
+def _assert_validation_error(response, expected_issues):
+    body = response.json()
+
+    assert response.status_code == 422
+    assert body["error"]["code"] == CommonCode.VALIDATION_ERROR
+    issues = body["error"]["issues"]
+    assert isinstance(issues, list)
+    assert len(issues) == len(expected_issues)
+    _assert_no_legacy_error_fields(body)
+
+    for issue, (field, code) in zip(issues, expected_issues):
+        assert issue == {"field": field, "code": code}
+
+
+def _assert_domain_error(response, status_code, error_code):
+    body = response.json()
+
+    assert response.status_code == status_code
+    assert body == {"error": {"code": error_code}}
+    _assert_no_legacy_error_fields(body)
+
+
+def test_auth_anonymous_returns_token(client):
     response = client.post("/v1/auth", json={})
 
     assert response.status_code == 200
@@ -24,14 +66,14 @@ def test_anonymous_auth_returns_token(client):
     assert len(body["session_token"]) > 20
 
 
-def test_email_auth_returns_success(client):
-    response = client.post("/v1/auth", json={"email": "user@example.com"})
+def test_auth_email_request_returns_success(client):
+    response = client.post("/v1/auth", json={"email": f"{uuid4()}@example.com"})
 
     assert response.status_code == 200
     assert response.json() == {"status": "success"}
 
 
-def test_resend_verification_code_returns_success(client):
+def test_auth_resend_returns_success(client):
     response = client.post(
         "/v1/auth/resend",
         json={"email": f"{uuid4()}@example.com"},
@@ -41,35 +83,258 @@ def test_resend_verification_code_returns_success(client):
     assert response.json() == {"status": "success"}
 
 
-def test_verification_with_wrong_code_returns_400(client):
-    client.post("/v1/auth", json={"email": "user@example.com"})
+def test_auth_cooldown_returns_429(client, db):
+    email = f"{uuid4()}@example.com"
+    db.add(
+        VerificationCode(
+            email=email,
+            code_hash=VerificationCode.hash_code("123456"),
+            created_at=datetime.now(UTC),
+            expires_at=datetime.now(UTC) + timedelta(minutes=5),
+        )
+    )
+    db.flush()
+
+    response = client.post("/v1/auth/resend", json={"email": email})
+
+    _assert_domain_error(response, 429, AuthCode.VERIFICATION_CODE_COOLDOWN)
+
+
+@pytest.mark.parametrize(
+    ("path", "payload"),
+    [
+        ("/v1/auth/verif", {"code": "123456"}),
+        ("/v1/auth/resend", {}),
+    ],
+)
+def test_auth_missing_email_returns_field_required(client, path, payload):
+    response = client.post(path, json=payload)
+
+    _assert_validation_error(
+        response,
+        [("email", ValidationCode.FIELD_REQUIRED)],
+    )
+
+
+def test_auth_email_invalid_type_returns_invalid_type(client):
+    response = client.post("/v1/auth", json={"email": 123})
+
+    _assert_validation_error(response, [("email", ValidationCode.INVALID_TYPE)])
+
+
+def test_auth_email_invalid_value_returns_invalid_value(client):
+    response = client.post("/v1/auth", json={"email": "not-an-email"})
+
+    _assert_validation_error(response, [("email", ValidationCode.INVALID_VALUE)])
+
+
+def test_auth_verification_missing_code_returns_field_required(client):
+    response = client.post(
+        "/v1/auth/verif",
+        json={"email": "user@example.com"},
+    )
+
+    _assert_validation_error(response, [("code", ValidationCode.FIELD_REQUIRED)])
+
+
+def test_auth_verification_code_invalid_type_returns_invalid_type(client):
+    response = client.post(
+        "/v1/auth/verif",
+        json={"email": "user@example.com", "code": 123456},
+    )
+
+    _assert_validation_error(response, [("code", ValidationCode.INVALID_TYPE)])
+
+
+def test_auth_verification_code_too_short_returns_too_short(client):
+    response = client.post(
+        "/v1/auth/verif",
+        json={"email": "user@example.com", "code": "12345"},
+    )
+
+    _assert_validation_error(response, [("code", ValidationCode.TOO_SHORT)])
+
+
+def test_auth_wrong_verification_code_returns_400(client):
+    email = f"{uuid4()}@example.com"
+    request_response = client.post("/v1/auth", json={"email": email})
+    assert request_response.status_code == 200
 
     response = client.post(
         "/v1/auth/verif",
-        json={"email": "user@example.com", "code": "000000"},
+        json={"email": email, "code": "000000"},
     )
 
-    assert response.status_code == 400
-    assert response.json()["detail"] == "Invalid verification code"
+    _assert_domain_error(response, 400, AuthCode.INVALID_VERIFICATION_CODE)
 
 
-def test_verification_with_invalid_code_format_returns_422(client):
+def test_auth_duplicate_email_returns_409(client, monkeypatch):
+    def raise_email_already_exists(self, email):
+        raise EmailAlreadyExistsError()
+
+    monkeypatch.setattr(
+        "api.endpoints.v1.auth.router.AuthService.authenticate_with_email",
+        raise_email_already_exists,
+    )
+
     response = client.post(
-        "/v1/auth/verif",
-        json={"email": "user@example.com", "code": "abc"},
+        "/v1/auth",
+        json={"email": "registered@example.com"},
     )
 
-    assert response.status_code == 422
+    _assert_domain_error(response, 409, AuthCode.EMAIL_ALREADY_EXISTS)
 
 
-def test_validate_without_token_returns_401(client):
-    response = client.post("/v1/auth/validate")
+@pytest.mark.parametrize(("path", "payload"), PROTECTED_ENDPOINTS)
+def test_protected_endpoint_missing_authorization_returns_session_not_found(
+    client, path, payload
+):
+    response = client.post(path, json=payload)
 
-    assert response.status_code in (401, 403)
+    _assert_domain_error(response, 401, AuthCode.SESSION_NOT_FOUND)
 
 
-def test_full_email_flow(client, monkeypatch):
+@pytest.mark.parametrize(("path", "payload"), PROTECTED_ENDPOINTS)
+def test_protected_endpoint_invalid_bearer_returns_session_not_found(
+    client, path, payload
+):
+    response = client.post(
+        path,
+        headers={"Authorization": "Bearer invalid"},
+        json=payload,
+    )
 
+    _assert_domain_error(response, 401, AuthCode.SESSION_NOT_FOUND)
+
+
+@pytest.mark.parametrize(("path", "payload"), PROTECTED_ENDPOINTS)
+def test_protected_endpoint_basic_auth_returns_session_not_found(client, path, payload):
+    response = client.post(
+        path,
+        headers={"Authorization": "Basic xxx"},
+        json=payload,
+    )
+
+    _assert_domain_error(response, 401, AuthCode.SESSION_NOT_FOUND)
+
+
+@pytest.mark.parametrize(("path", "payload"), PROTECTED_ENDPOINTS)
+def test_protected_endpoint_missing_session_returns_session_not_found(
+    client, db, path, payload
+):
+    token = _session_token(client)
+    session = db.query(Session).filter(Session.token_hash == hash_token(token)).one()
+    db.delete(session)
+    db.flush()
+
+    response = client.post(
+        path,
+        headers={"Authorization": f"Bearer {token}"},
+        json=payload,
+    )
+
+    _assert_domain_error(response, 401, AuthCode.SESSION_NOT_FOUND)
+
+
+@pytest.mark.parametrize(("path", "payload"), PROTECTED_ENDPOINTS)
+def test_protected_endpoint_revoked_session_returns_session_revoked(
+    client, db, path, payload
+):
+    token = _session_token(client)
+    session = db.query(Session).filter(Session.token_hash == hash_token(token)).one()
+    session.revoked_at = datetime.now(UTC)
+    db.flush()
+
+    response = client.post(
+        path,
+        headers={"Authorization": f"Bearer {token}"},
+        json=payload,
+    )
+
+    _assert_domain_error(response, 401, AuthCode.SESSION_REVOKED)
+
+
+@pytest.mark.parametrize(("path", "payload"), PROTECTED_ENDPOINTS)
+def test_protected_endpoint_expired_session_returns_session_expired(
+    client, db, path, payload
+):
+    token = _session_token(client)
+    session = db.query(Session).filter(Session.token_hash == hash_token(token)).one()
+    session.expires_at = datetime.now(UTC) - timedelta(seconds=1)
+    db.flush()
+
+    response = client.post(
+        path,
+        headers={"Authorization": f"Bearer {token}"},
+        json=payload,
+    )
+
+    _assert_domain_error(response, 401, AuthCode.SESSION_EXPIRED)
+
+
+def test_auth_validate_active_session_returns_200(client):
+    token = _session_token(client)
+
+    response = client.post(
+        "/v1/auth/validate",
+        headers={"Authorization": f"Bearer {token}"},
+    )
+
+    assert response.status_code == 200
+    assert response.json() == {"valid": True}
+
+
+def test_chat_missing_conversation_id_returns_field_required(client):
+    token = _session_token(client)
+    response = client.post(
+        "/v1/chat",
+        headers={"Authorization": f"Bearer {token}"},
+        json={"message": "hi"},
+    )
+
+    _assert_validation_error(
+        response,
+        [("conversation_id", ValidationCode.FIELD_REQUIRED)],
+    )
+
+
+def test_chat_missing_message_returns_field_required(client):
+    token = _session_token(client)
+    response = client.post(
+        "/v1/chat",
+        headers={"Authorization": f"Bearer {token}"},
+        json={"conversation_id": "conv"},
+    )
+
+    _assert_validation_error(response, [("message", ValidationCode.FIELD_REQUIRED)])
+
+
+def test_chat_conversation_id_invalid_type_returns_invalid_type(client):
+    token = _session_token(client)
+    response = client.post(
+        "/v1/chat",
+        headers={"Authorization": f"Bearer {token}"},
+        json={"conversation_id": 123, "message": "hi"},
+    )
+
+    _assert_validation_error(
+        response,
+        [("conversation_id", ValidationCode.INVALID_TYPE)],
+    )
+
+
+def test_chat_message_invalid_type_returns_invalid_type(client):
+    token = _session_token(client)
+    response = client.post(
+        "/v1/chat",
+        headers={"Authorization": f"Bearer {token}"},
+        json={"conversation_id": "conv", "message": 123},
+    )
+
+    _assert_validation_error(response, [("message", ValidationCode.INVALID_TYPE)])
+
+
+def test_auth_full_email_flow_returns_valid_session(client, monkeypatch):
     def fake_create_code(self, email):
         record = VerificationCode(
             email=email,
@@ -85,65 +350,18 @@ def test_full_email_flow(client, monkeypatch):
         fake_create_code,
     )
 
-    r = client.post("/v1/auth", json={"email": "user@example.com"})
-    assert r.status_code == 200
+    request_response = client.post(
+        "/v1/auth",
+        json={"email": "user@example.com"},
+    )
+    assert request_response.status_code == 200
 
-    r = client.post(
+    verification_response = client.post(
         "/v1/auth/verif",
         json={"email": "user@example.com", "code": "123456"},
     )
-    assert r.status_code == 200
-    token = r.json()["session_token"]
-    assert token
-
-    r = client.post(
-        "/v1/auth/validate",
-        headers={"Authorization": f"Bearer {token}"},
-    )
-    assert r.status_code == 200
-    assert r.json() == {"valid": True}
-
-
-def test_validate_with_invalid_token_returns_401(client):
-    response = client.post(
-        "/v1/auth/validate",
-        headers={"Authorization": "Bearer not-a-real-token"},
-    )
-    assert response.status_code == 401
-
-
-def test_validate_expired_session_returns_401(client, db):
-    token = _session_token(client)
-    session = db.query(Session).filter(Session.token_hash == hash_token(token)).one()
-    session.expires_at = datetime.now(UTC) - timedelta(seconds=1)
-    db.flush()
-
-    response = client.post(
-        "/v1/auth/validate",
-        headers={"Authorization": f"Bearer {token}"},
-    )
-
-    assert response.status_code == 401
-    assert response.json()["detail"] == "Session expired"
-
-
-def test_validate_revoked_session_returns_401(client, db):
-    token = _session_token(client)
-    session = db.query(Session).filter(Session.token_hash == hash_token(token)).one()
-    session.revoked_at = datetime.now(UTC)
-    db.flush()
-
-    response = client.post(
-        "/v1/auth/validate",
-        headers={"Authorization": f"Bearer {token}"},
-    )
-
-    assert response.status_code == 401
-    assert response.json()["detail"] == "Session revoked"
-
-
-def test_validate_active_session_returns_200(client):
-    token = _session_token(client)
+    assert verification_response.status_code == 200
+    token = verification_response.json()["session_token"]
 
     response = client.post(
         "/v1/auth/validate",

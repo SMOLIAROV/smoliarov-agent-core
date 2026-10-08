@@ -1,8 +1,8 @@
-from api.core.exceptions import DomainError
+from api.core.errors import DomainError
 
 
-def test_domain_error_uses_custom_detail():
-    error = DomainError("Custom error detail")
+def test_domain_error_preserves_exception_message():
+    error = DomainError("Custom error message")
 
-    assert str(error) == "Custom error detail"
-    assert error.detail == "Custom error detail"
+    assert str(error) == "Custom error message"
+    assert error.args == ("Custom error message",)

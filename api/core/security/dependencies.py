@@ -5,7 +5,7 @@ from fastapi import Depends
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 from sqlalchemy.orm import Session as DBSession
 
-from api.core.exceptions import (
+from api.core.errors import (
     SessionExpiredError,
     SessionNotFoundError,
     SessionRevokedError,
@@ -16,7 +16,9 @@ from api.db.models.session import Session
 
 
 def get_current_session(
-    credentials: HTTPAuthorizationCredentials = Depends(HTTPBearer()),
+    credentials: HTTPAuthorizationCredentials | None = Depends(
+        HTTPBearer(auto_error=False)
+    ),
     db: DBSession = Depends(get_db),
 ) -> Session:
     if credentials is None:

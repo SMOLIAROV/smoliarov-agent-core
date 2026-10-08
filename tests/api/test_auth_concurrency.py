@@ -6,7 +6,7 @@ from uuid import uuid4
 from sqlalchemy.orm import sessionmaker
 from starlette.requests import Request
 
-from api.core.exceptions import (
+from api.core.errors import (
     InvalidVerificationCodeError,
     VerificationCodeCooldownError,
 )

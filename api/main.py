@@ -1,34 +1,25 @@
-import os
-
-from fastapi import FastAPI, Request
+from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
-from fastapi.responses import JSONResponse
 
-from api.core.exceptions import DomainError
+from api.core.config import settings
+from api.core.errors.handlers import register_exception_handlers
 from api.endpoints.v1.router import router as api_router
 
 app = FastAPI(
     title="SMOLIAROV AI Agent API",
     version="0.1.0",
-    debug=True,
+    debug=settings.DEBUG,
     redirect_slashes=False,
 )
 
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=[os.getenv("WIDGET_URL")],
+    allow_origins=[settings.WIDGET_URL],
     allow_credentials=True,
     allow_methods=["*"],
     allow_headers=["*"],
 )
 
+register_exception_handlers(app)
 
 app.include_router(api_router, prefix="/v1")
-
-
-@app.exception_handler(DomainError)
-async def domain_error_handler(request: Request, exc: DomainError) -> JSONResponse:
-    return JSONResponse(
-        status_code=exc.status_code,
-        content={"detail": str(exc)},
-    )

@@ -1,9 +1,13 @@
 import pytest
 
-from api.core.exceptions import SessionNotFoundError
+from api.core.errors import SessionNotFoundError
+from api.core.errors.constants.codes import AuthCode
 from api.core.security.dependencies import get_current_session
 
 
-def test_get_current_session_rejects_missing_credentials(db):
-    with pytest.raises(SessionNotFoundError):
+def test_get_current_session_missing_credentials_raises_session_not_found(db):
+    with pytest.raises(SessionNotFoundError) as error:
         get_current_session(credentials=None, db=db)
+
+    assert error.value.status_code == 401
+    assert error.value.code == AuthCode.SESSION_NOT_FOUND

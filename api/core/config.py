@@ -66,6 +66,7 @@ class Settings(BaseSettings):
         extra="ignore",
     )
 
+    DEBUG: Optional[bool] = False
     WIDGET_URL: Optional[str] = None
     AUTH_TOKEN_SECRET: Optional[str] = None
     CODE_TTL: timedelta = timedelta(minutes=5)

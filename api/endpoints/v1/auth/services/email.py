@@ -4,7 +4,7 @@ from typing import Optional
 from fastapi import Request
 
 from api.core.config import settings
-from api.core.exceptions import (
+from api.core.errors import (
     EmailAlreadyExistsError,
     InvalidVerificationCodeError,
     VerificationCodeCooldownError,

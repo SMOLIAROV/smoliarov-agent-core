@@ -1,3 +1,5 @@
+from api.core.errors import AppError, ChatSaveFailedError
+from api.core.errors.infrastructure.llm import LLMUnavailableError
 from api.endpoints.v1.chat.repositories import ChatRepository
 from runtime.agents.agent import Agent
 from runtime.config import MODEL
@@ -15,11 +17,18 @@ class ChatService:
 
         messages = await self.repo.get_history()
 
-        answer, messages = self.agent.run(
-            messages,
-            message,
-        )
+        try:
+            answer, messages = self.agent.run(messages, message)
+        except AppError:
+            raise
+        except Exception as e:
+            raise LLMUnavailableError() from e
 
-        await self.repo.save_history(messages)
+        try:
+            await self.repo.save_history(messages)
+        except AppError:
+            raise
+        except Exception as e:
+            raise ChatSaveFailedError() from e
 
         return answer

@@ -1,7 +1,13 @@
 from collections.abc import Iterator
 
-from ollama import Client
+import httpx
+from ollama import Client, ResponseError
 
+from api.core.errors.infrastructure.llm import (
+    LLMBadResponseError,
+    LLMTimeoutError,
+    LLMUnavailableError,
+)
 from runtime.config import OLLAMA_HOST
 from runtime.llm.client import LLMClient
 
@@ -15,19 +21,26 @@ class OllamaClient(LLMClient):
         self,
         messages: list[dict[str, str]],
     ) -> Iterator[str]:
-        stream = self.client.chat(
-            model=self.model,
-            messages=messages,
-            stream=True,
-            think=False,
-            options={
-                "num_predict": 128,
-                "temperature": 0.2,
-            },
-        )
+        try:
+            stream = self.client.chat(
+                model=self.model,
+                messages=messages,
+                stream=True,
+                think=False,
+                options={
+                    "num_predict": 128,
+                    "temperature": 0.2,
+                },
+            )
 
-        for chunk in stream:
-            content = chunk.message.content
+            for chunk in stream:
+                content = chunk.message.content
+                if content:
+                    yield content
 
-            if content:
-                yield content
+        except (httpx.ConnectError, httpx.ConnectTimeout) as e:
+            raise LLMUnavailableError() from e
+        except (httpx.ReadTimeout, httpx.WriteTimeout) as e:
+            raise LLMTimeoutError() from e
+        except ResponseError as e:
+            raise LLMBadResponseError() from e
