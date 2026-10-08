@@ -140,8 +140,10 @@ def test_chat_llm_unavailable_returns_contract(client, monkeypatch):
 async def _raise_redis_error(self, messages):
     raise RuntimeError("redis unavailable")
 
+
 def _fake_agent_run(self, messages, message):
     return "answer", messages + [{"role": "user", "content": message}]
+
 
 def test_chat_save_history_failure_returns_chat_save_failed(client, monkeypatch):
     monkeypatch.setattr(ChatRepository, "get_history", _empty_history)

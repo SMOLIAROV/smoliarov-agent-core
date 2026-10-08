@@ -55,12 +55,20 @@ Main variables (nested settings use `__`; see `.env.example` and `api/core/confi
 
 | Variable | Purpose |
 |----------|---------|
+| `DEBUG` | Enables debug mode for local development (`true`/`false`) |
 | `WIDGET_URL` | Frontend origin for CORS |
 | `AUTH__TOKEN_SECRET` | Secret for signing session tokens |
 | `AUTH__TOKEN_TTL_DAYS` | Session lifetime (days) |
+| `CODE_TTL` | Lifetime of verification codes (`timedelta`, e.g. `5m`) |
+| `VERIFICATION_CODE_INTERVAL` | Resend cooldown (`timedelta`, e.g. `30s`) |
 | `DB__HOST`, `DB__PORT`, `DB__USER`, `DB__PASSWORD`, `DB__NAME` | PostgreSQL connection |
 | `REDIS__HOST`, `REDIS__PORT`, `REDIS__PASSWORD` | Redis connection |
 | `OLLAMA_HOST` | Ollama URL used by runtime and chat |
+
+`DEBUG` is a local-development flag. In production it must always be `false`.
+
+- `DEBUG=true` — unexpected exceptions include an additional `error.debug` field with a traceback payload for local debugging.
+- `DEBUG=false` — the API responds with only `{"error": {"code": "INTERNAL_ERROR"}}`.
 
 The example uses `localhost` service addresses for running the API directly on
 your machine. With Docker Compose, set `REDIS__HOST=redis`. PostgreSQL and Ollama
@@ -133,6 +141,30 @@ Invalid or expired codes return `400`; a resend during the cooldown returns
 
 The response is `{ "message": "..." }`. Conversation history is stored in Redis.
 
+## Error contract
+
+All API errors are returned under a single envelope:
+
+```json
+{"error": {"code": "AUTH.SESSION_NOT_FOUND"}}
+```
+
+For validation failures (HTTP 422), the response also includes `issues`:
+
+```json
+{"error": {"code": "VALIDATION_ERROR", "issues": [{"field": "email", "code": "FIELD_REQUIRED"}]}}
+```
+
+Rules:
+
+- `error.code` is always present.
+- `error.issues` is present only for HTTP 422 validation errors.
+- Domain and infrastructure errors return only `{"error": {"code": "..."}}`.
+- Legacy fields such as `detail`, `msg`, `input`, and `type` are never returned to clients.
+- Error codes use the project namespace convention, for example: `AUTH.SESSION_NOT_FOUND`, `HTTP.404`, `LLM.UNAVAILABLE`, `VALIDATION_ERROR`.
+
+When `DEBUG=true`, unexpected exceptions may include an additional `error.debug` field with traceback information for local debugging. In production, `DEBUG` must remain `false`, and the response is reduced to `{"error": {"code": "INTERNAL_ERROR"}}`.
+
 ## Tests
 
 Coverage focuses on auth (`tests/api/`): schemas, verification codes,
@@ -161,6 +193,31 @@ pytest --cov=api --cov=runtime --cov-report=term-missing
 Tests create the schema with `Base.metadata.create_all` and roll back a
 transaction after each case (`tests/conftest.py`); Alembic is not run in the
 test suite.
+
+## Linting
+
+Code style is enforced by [Ruff](https://docs.astral.sh/ruff/). Configuration lives in `pyproject.toml` under `[tool.ruff]`.
+
+Enabled rules (`[tool.ruff.lint] select`):
+
+- `E` — pycodestyle errors
+- `F` — pyflakes (unused imports, undefined names)
+- `I` — isort (import ordering)
+- `ARG` — unused function arguments
+
+Per-file ignores:
+
+- `tests/**` — unused fixture and mock arguments are expected.
+- `api/core/errors/handlers/**` — FastAPI/Starlette dictate handler signatures.
+
+Commands:
+
+```bash
+ruff check .          # check for issues
+ruff check --fix .    # auto-fix where possible
+ruff format .         # format code
+ruff format --check . # check formatting without writing
+```
 
 ## License
 

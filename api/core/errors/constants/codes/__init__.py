@@ -13,5 +13,5 @@ __all__ = [
     "CommonCode",
     "AuthCode",
     "ChatCode",
-    "LLMCode"
+    "LLMCode",
 ]
