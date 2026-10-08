@@ -1,6 +1,6 @@
 import pytest
 
-from api.core.errors.constants.codes import (
+from api.core.responses.errors.constants import (
     AuthCode,
     ChatCode,
     CommonCode,

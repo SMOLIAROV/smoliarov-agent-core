@@ -8,7 +8,7 @@ from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session as DBSession
 
 from api.core.config import settings
-from api.core.errors import EmailAlreadyExistsError
+from api.core.responses.errors import EmailAlreadyExistsError
 from api.core.security.token import create_token
 from api.db.models import Session, VerificationCode
 from api.db.models.user import User

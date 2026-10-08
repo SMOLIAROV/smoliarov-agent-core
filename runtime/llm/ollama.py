@@ -3,7 +3,7 @@ from collections.abc import Iterator
 import httpx
 from ollama import Client, ResponseError
 
-from api.core.errors.infrastructure.llm import (
+from api.core.responses.errors.infrastructure import (
     LLMBadResponseError,
     LLMTimeoutError,
     LLMUnavailableError,

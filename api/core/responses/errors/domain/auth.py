@@ -1,7 +1,7 @@
 from http import HTTPStatus
 
-from api.core.errors.base import DomainError
-from api.core.errors.constants.codes import AuthCode
+from api.core.responses.errors.base import DomainError
+from api.core.responses.errors.constants.codes import AuthCode
 
 
 class EmailAlreadyExistsError(DomainError):

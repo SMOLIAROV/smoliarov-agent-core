@@ -1,7 +1,7 @@
 from starlette.requests import Request
 from starlette.responses import JSONResponse
 
-from api.core.errors.base import AppError
+from api.core.responses.errors.base import AppError
 
 
 async def app_error_handler(request: Request, exc: AppError) -> JSONResponse:

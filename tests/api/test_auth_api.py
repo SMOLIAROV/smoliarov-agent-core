@@ -3,8 +3,8 @@ from uuid import uuid4
 
 import pytest
 
-from api.core.errors import EmailAlreadyExistsError
-from api.core.errors.constants.codes import AuthCode, CommonCode, ValidationCode
+from api.core.responses.errors import EmailAlreadyExistsError
+from api.core.responses.errors.constants import AuthCode, CommonCode, ValidationCode
 from api.core.security.token import hash_token
 from api.db.models import VerificationCode
 from api.db.models.session import Session

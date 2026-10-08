@@ -4,7 +4,7 @@ from unittest.mock import patch
 import pytest
 from sqlalchemy.exc import IntegrityError
 
-from api.core.errors import EmailAlreadyExistsError
+from api.core.responses.errors import EmailAlreadyExistsError
 from api.db.models import VerificationCode
 from api.endpoints.v1.auth.repositories.AuthCreateRepository import AuthCreateRepository
 from api.endpoints.v1.auth.repositories.AuthGetRepository import AuthGetRepository

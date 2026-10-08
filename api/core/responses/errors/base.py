@@ -1,6 +1,6 @@
 from http import HTTPStatus
 
-from api.core.errors.constants.codes import CommonCode
+from api.core.responses.errors.constants.codes import CommonCode
 
 
 class AppError(Exception):

@@ -2,7 +2,7 @@ from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
 from api.core.config import settings
-from api.core.errors.handlers import register_exception_handlers
+from api.core.responses.errors.handlers import register_exception_handlers
 from api.endpoints.v1.router import router as api_router
 
 app = FastAPI(

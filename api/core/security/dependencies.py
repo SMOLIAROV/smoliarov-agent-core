@@ -5,7 +5,7 @@ from fastapi import Depends
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 from sqlalchemy.orm import Session as DBSession
 
-from api.core.errors import (
+from api.core.responses.errors import (
     SessionExpiredError,
     SessionNotFoundError,
     SessionRevokedError,

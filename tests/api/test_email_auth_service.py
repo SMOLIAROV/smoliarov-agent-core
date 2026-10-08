@@ -3,7 +3,7 @@ from unittest.mock import MagicMock
 
 import pytest
 
-from api.core.errors import (
+from api.core.responses.errors import (
     EmailAlreadyExistsError,
     InvalidVerificationCodeError,
     VerificationCodeCooldownError,

@@ -1,7 +1,7 @@
 import pytest
 
-from api.core.errors import SessionNotFoundError
-from api.core.errors.constants.codes import AuthCode
+from api.core.responses.errors import SessionNotFoundError
+from api.core.responses.errors.constants import AuthCode
 from api.core.security.dependencies import get_current_session
 
 

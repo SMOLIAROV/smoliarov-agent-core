@@ -1,4 +1,4 @@
-from api.core.errors.constants.codes.base import BaseCode
+from api.core.responses.errors.constants.codes.base import BaseCode
 
 
 class AuthCode(BaseCode, prefix="AUTH."):

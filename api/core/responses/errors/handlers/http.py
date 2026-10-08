@@ -2,7 +2,7 @@ from starlette.exceptions import HTTPException as StarletteHTTPException
 from starlette.requests import Request
 from starlette.responses import JSONResponse
 
-from api.core.errors.constants.codes.http import HttpCode
+from api.core.responses.errors.constants.codes.http import HttpCode
 
 
 async def http_exception_handler(

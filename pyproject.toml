@@ -1,6 +1,6 @@
 [project]
 name = "smoliarov-agent-core"
-version = "0.2.1"
+version = "0.2.2"
 description = "SMOLIAROV AI Agent Core"
 requires-python = ">=3.11"
 
@@ -68,6 +68,7 @@ line-ending = "auto"
 [tool.ruff.lint.per-file-ignores]
 "tests/**/*.py" = ["ARG001"]
 "api/core/errors/handlers/*.py" = ["ARG001"]
+"api/core/responses/errors/handlers/*.py" = ["ARG001"]
 
 
 [tool.pytest.ini_options]

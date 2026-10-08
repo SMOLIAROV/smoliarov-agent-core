@@ -1,5 +1,5 @@
-from api.core.errors import AppError, ChatSaveFailedError
-from api.core.errors.infrastructure.llm import LLMUnavailableError
+from api.core.responses.errors import AppError, ChatSaveFailedError
+from api.core.responses.errors.infrastructure import LLMUnavailableError
 from api.endpoints.v1.chat.repositories import ChatRepository
 from runtime.agents.agent import Agent
 from runtime.config import MODEL

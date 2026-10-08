@@ -1,4 +1,4 @@
-from api.core.errors import DomainError
+from api.core.responses.errors import DomainError
 
 
 def test_domain_error_preserves_exception_message():

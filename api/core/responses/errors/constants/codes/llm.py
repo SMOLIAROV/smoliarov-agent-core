@@ -1,4 +1,4 @@
-from api.core.errors.constants.codes import BaseCode
+from api.core.responses.errors.constants.codes import BaseCode
 
 
 class LLMCode(BaseCode, prefix="LLM."):

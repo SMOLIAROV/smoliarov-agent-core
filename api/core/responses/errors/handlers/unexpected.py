@@ -4,7 +4,7 @@ from http import HTTPStatus
 from starlette.requests import Request
 from starlette.responses import JSONResponse
 
-from api.core.errors.constants.codes import CommonCode
+from api.core.responses.errors.constants.codes import CommonCode
 
 logger = logging.getLogger(__name__)
 

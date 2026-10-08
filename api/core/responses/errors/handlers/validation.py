@@ -4,8 +4,8 @@ from fastapi.exceptions import RequestValidationError
 from starlette.requests import Request
 from starlette.responses import JSONResponse
 
-from api.core.errors.constants.codes.common import CommonCode
-from api.core.errors.constants.codes.validation import (
+from api.core.responses.errors.constants.codes.common import CommonCode
+from api.core.responses.errors.constants.codes.validation import (
     PYDANTIC_TYPE_TO_CODE,
     ValidationCode,
 )

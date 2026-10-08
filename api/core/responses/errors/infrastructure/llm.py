@@ -1,7 +1,7 @@
 from http import HTTPStatus
 
-from api.core.errors import InfrastructureError
-from api.core.errors.constants.codes.llm import LLMCode
+from api.core.responses.errors import InfrastructureError
+from api.core.responses.errors.constants.codes.llm import LLMCode
 
 
 class LLMUnavailableError(InfrastructureError):

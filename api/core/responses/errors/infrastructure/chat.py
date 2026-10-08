@@ -1,7 +1,7 @@
 from http import HTTPStatus
 
-from api.core.errors.base import InfrastructureError
-from api.core.errors.constants.codes import ChatCode
+from api.core.responses.errors.base import InfrastructureError
+from api.core.responses.errors.constants.codes import ChatCode
 
 
 class ChatSaveFailedError(InfrastructureError):
