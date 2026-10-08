@@ -1,5 +1,8 @@
 # SMOLIAROV AI Agent Core
 
+<img width="1672" height="941" alt="Banner" src="https://github.com/user-attachments/assets/e9be8d65-341d-495f-9797-f7b9a65961ea" />
+
+
 Core of the SMOLIAROV chat agent: an HTTP API for the widget backed by an LLM (Ollama). The repository combines the **api** layer (FastAPI, PostgreSQL, Redis, sessions, auth) and the **runtime** layer (prompts, agent, Ollama integration).
 
 ## Features
