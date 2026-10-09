@@ -62,7 +62,7 @@ def _cleanup_email(session_factory, email: str) -> None:
         session.close()
 
 
-def test_concurrent_resend_creates_only_one_active_code(engine):
+def test_concurrent_resend_creates_only_one_active_code(engine, clean_auth_tables):
     email = f"{uuid4()}@example.com"
     session_factory = sessionmaker(bind=engine)
 
@@ -74,40 +74,42 @@ def test_concurrent_resend_creates_only_one_active_code(engine):
         session = session_factory()
         try:
             barrier.wait(timeout=5)
-            result = AuthService(session).resend_verification_code(email)
-            return "success", result.status
+            AuthService(session).resend_verification_code(email)
+            session.commit()
+            return "success", None
         except VerificationCodeCooldownError:
-            return "cooldown", None
-        finally:
             session.rollback()
+            return "cooldown", None
+        except Exception:
+            session.rollback()
+            raise
+        finally:
             session.close()
 
+    with ThreadPoolExecutor(max_workers=2) as executor:
+        outcomes = list(executor.map(lambda _: resend(), range(2)))
+
+    assert outcomes.count(("success", None)) == 1
+    assert outcomes.count(("cooldown", None)) == 1
+    check_session = session_factory()
     try:
-        with ThreadPoolExecutor(max_workers=2) as executor:
-            outcomes = list(executor.map(lambda _: resend(), range(2)))
-
-        assert outcomes.count(("success", "success")) == 1
-        assert outcomes.count(("cooldown", None)) == 1
-        check_session = session_factory()
-        try:
-            active_codes = (
-                check_session.query(VerificationCode)
-                .filter(
-                    VerificationCode.email == email,
-                    VerificationCode.used_at.is_(None),
-                    VerificationCode.revoked_at.is_(None),
-                    VerificationCode.expires_at > datetime.now(UTC),
-                )
-                .all()
+        active_count = (
+            check_session.query(VerificationCode)
+            .filter(
+                VerificationCode.email == email,
+                VerificationCode.used_at.is_(None),
+                VerificationCode.revoked_at.is_(None),
             )
-            assert len(active_codes) == 1
-        finally:
-            check_session.close()
+            .count()
+        )
+        assert active_count == 1
     finally:
-        _cleanup_email(session_factory, email)
+        check_session.close()
 
 
-def test_concurrent_request_and_resend_create_only_one_active_code(engine):
+def test_concurrent_request_and_resend_create_only_one_active_code(
+    engine, clean_auth_tables
+):
     email = f"{uuid4()}@example.com"
     session_factory = sessionmaker(bind=engine)
     barrier = Barrier(2)
@@ -118,43 +120,43 @@ def test_concurrent_request_and_resend_create_only_one_active_code(engine):
             barrier.wait(timeout=5)
             service = AuthService(session)
             if operation == "request":
-                result = service.authenticate_with_email(email)
+                service.authenticate_with_email(email)
             else:
-                result = service.resend_verification_code(email)
-            return "success", result.status
+                service.resend_verification_code(email)
+            session.commit()
+            return "success", None
         except VerificationCodeCooldownError:
-            return "cooldown", None
-        finally:
             session.rollback()
+            return "cooldown", None
+        except Exception:
+            session.rollback()
+            raise
+        finally:
             session.close()
 
+    with ThreadPoolExecutor(max_workers=2) as executor:
+        outcomes = list(executor.map(invoke, ("request", "resend")))
+
+    assert outcomes.count(("success", None)) == 1
+    assert outcomes.count(("cooldown", None)) == 1
+
+    check_session = session_factory()
     try:
-        with ThreadPoolExecutor(max_workers=2) as executor:
-            outcomes = list(executor.map(invoke, ("request", "resend")))
-
-        assert outcomes.count(("success", "success")) == 1
-        assert outcomes.count(("cooldown", None)) == 1
-
-        check_session = session_factory()
-        try:
-            active_count = (
-                check_session.query(VerificationCode)
-                .filter(
-                    VerificationCode.email == email,
-                    VerificationCode.used_at.is_(None),
-                    VerificationCode.revoked_at.is_(None),
-                    VerificationCode.expires_at > datetime.now(UTC),
-                )
-                .count()
+        active_count = (
+            check_session.query(VerificationCode)
+            .filter(
+                VerificationCode.email == email,
+                VerificationCode.used_at.is_(None),
+                VerificationCode.revoked_at.is_(None),
             )
-            assert active_count == 1
-        finally:
-            check_session.close()
+            .count()
+        )
+        assert active_count == 1
     finally:
-        _cleanup_email(session_factory, email)
+        check_session.close()
 
 
-def test_concurrent_verification_consumes_code_only_once(engine):
+def test_concurrent_verification_consumes_code_only_once(engine, clean_auth_tables):
     email = f"{uuid4()}@example.com"
     session_factory = sessionmaker(bind=engine)
     _add_code(session_factory, email, age_seconds=0)
@@ -164,39 +166,43 @@ def test_concurrent_verification_consumes_code_only_once(engine):
         session = session_factory()
         try:
             barrier.wait(timeout=5)
-            result = AuthService(session).verification_email(
+            AuthService(session).verification_email(
                 request=_http_request(),
                 email=email,
                 user_code="123456",
             )
-            return "success", bool(result.session_token)
+            session.commit()
+            return "success", None
         except InvalidVerificationCodeError:
-            return "invalid_code", None
-        finally:
             session.rollback()
+            return "invalid_code", None
+        except Exception:
+            session.rollback()
+            raise
+        finally:
             session.close()
 
+    with ThreadPoolExecutor(max_workers=2) as executor:
+        outcomes = list(executor.map(lambda _: verify(), range(2)))
+
+    assert outcomes.count(("success", None)) == 1
+    assert outcomes.count(("invalid_code", None)) == 1
+
+    check_session = session_factory()
     try:
-        with ThreadPoolExecutor(max_workers=2) as executor:
-            outcomes = list(executor.map(lambda _: verify(), range(2)))
-
-        assert outcomes.count(("success", True)) == 1
-        assert outcomes.count(("invalid_code", None)) == 1
-
-        check_session = session_factory()
-        try:
-            assert check_session.query(User).filter(User.email == email).count() == 1
-            assert (
-                check_session.query(Session)
-                .join(User)
-                .filter(User.email == email)
-                .count()
-                == 1
-            )
-        finally:
-            check_session.close()
+        code = (
+            check_session.query(VerificationCode)
+            .filter(VerificationCode.email == email)
+            .one()
+        )
+        assert code.used_at is not None
+        assert check_session.query(User).filter(User.email == email).count() == 1
+        assert (
+            check_session.query(Session).join(User).filter(User.email == email).count()
+            == 1
+        )
     finally:
-        _cleanup_email(session_factory, email)
+        check_session.close()
 
 
 def test_concurrent_verification_and_resend_share_email_lock(engine):

@@ -3,7 +3,7 @@ from pathlib import Path
 import pytest
 from dotenv import load_dotenv
 from fastapi.testclient import TestClient
-from sqlalchemy import create_engine, event
+from sqlalchemy import create_engine, event, text
 from sqlalchemy.orm import sessionmaker
 
 env_path = Path(__file__).parent.parent / ".env.test"
@@ -32,7 +32,7 @@ def client(db):
 
 @pytest.fixture(scope="session")
 def engine():
-    engine = create_engine(settings.DB.URL)
+    engine = create_engine(settings.DB.url)
     Base.metadata.create_all(engine)
     yield engine
     Base.metadata.drop_all(engine)
@@ -58,3 +58,16 @@ def db(engine):
     if transaction.is_active:
         transaction.rollback()
     connection.close()
+
+
+@pytest.fixture(scope="function", autouse=False)
+def clean_auth_tables(engine):
+    yield
+
+    with engine.begin() as connection:
+        connection.execute(
+            text(
+                "TRUNCATE TABLE verification_codes, sessions, users "
+                "RESTART IDENTITY CASCADE"
+            )
+        )

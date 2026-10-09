@@ -58,8 +58,6 @@ class EmailAuthService:
             except Exception as e:
                 raise VerificationCodeDeliveryError() from e
 
-        return AuthStatusOut(status="success")
-
     def verify_code(self, request: Request, email: str, user_code: str) -> AuthOut:
         self.repo_update.lock_verification_codes(email)
 

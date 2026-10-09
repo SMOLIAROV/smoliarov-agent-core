@@ -1,13 +1,18 @@
+from unittest.mock import AsyncMock
+
 import pytest
 
-from api.core.responses.errors.constants import (
-    AuthCode,
-    ChatCode,
-    CommonCode,
+from api.core.responses.codes.errors import (
+    AuthErrorCodes,
+    ChatErrorCodes,
+    CommonErrorCodes,
     HttpCode,
-    LLMCode,
-    ValidationCode,
+    LLMErrorCodes,
+    ValidationErrorCodes,
 )
+from api.core.responses.codes.success.auth import AuthSuccessCodes
+from api.core.responses.codes.success.chat import ChatSuccessCodes
+from api.core.responses.codes.success.health import HealthSuccessCodes
 from api.endpoints.v1.chat.repositories import ChatRepository
 from runtime.agents.agent import Agent
 
@@ -35,10 +40,67 @@ def _assert_error_contract(response):
     _assert_no_legacy_error_fields(body)
 
 
+def _assert_success_contract(response, expected_code):
+    assert 200 <= response.status_code < 300
+    body = response.json()
+
+    assert isinstance(body, dict)
+    assert "success" in body
+    assert "error" not in body
+    assert body["success"]["code"] == expected_code
+    assert isinstance(body["success"]["code"], str)
+    assert body["success"]["code"]
+    _assert_no_legacy_error_fields(body)
+
+
+def _assert_data_present(response):
+    assert "data" in response.json()["success"]
+
+
+def _assert_data_absent(response):
+    assert "data" not in response.json()["success"]
+
+
 def _session_token(client):
     response = client.post("/v1/auth", json={})
     assert response.status_code == 200
-    return response.json()["session_token"]
+    _assert_success_contract(response, AuthSuccessCodes.LOGIN)
+    _assert_data_present(response)
+    return response.json()["success"]["data"]["session_token"]
+
+
+@pytest.mark.parametrize(
+    ("method", "path", "payload", "expected_code", "has_data", "status_code"),
+    (
+        (
+            "POST",
+            "/v1/auth",
+            {},
+            AuthSuccessCodes.LOGIN,
+            True,
+            200,
+        ),
+        (
+            "GET",
+            "/v1/health",
+            None,
+            HealthSuccessCodes.OK,
+            False,
+            200,
+        ),
+    ),
+)
+def test_success_contract(
+    client, method, path, payload, expected_code, has_data, status_code
+):
+    response = client.request(method, path, json=payload)
+
+    assert response.status_code == status_code
+    _assert_success_contract(response, expected_code)
+    if has_data:
+        _assert_data_present(response)
+    else:
+        _assert_data_absent(response)
 
 
 @pytest.mark.parametrize(
@@ -58,7 +120,7 @@ def test_error_contract_for_api_error_responses(client, scenario):
             json={"conversation_id": "conv", "message": "hi"},
         )
         assert response.status_code == 401
-        assert response.json()["error"]["code"] == AuthCode.SESSION_NOT_FOUND
+        assert response.json()["error"]["code"] == AuthErrorCodes.SESSION_NOT_FOUND
     elif scenario == "chat_invalid_token":
         response = client.post(
             "/v1/chat",
@@ -66,7 +128,7 @@ def test_error_contract_for_api_error_responses(client, scenario):
             json={"conversation_id": "conv", "message": "hi"},
         )
         assert response.status_code == 401
-        assert response.json()["error"]["code"] == AuthCode.SESSION_NOT_FOUND
+        assert response.json()["error"]["code"] == AuthErrorCodes.SESSION_NOT_FOUND
     elif scenario == "missing_route":
         response = client.get("/v1/does-not-exist")
         assert response.status_code == 404
@@ -83,15 +145,15 @@ def test_error_contract_for_api_error_responses(client, scenario):
             json={},
         )
         assert response.status_code == 422
-        assert response.json()["error"]["code"] == CommonCode.VALIDATION_ERROR
+        assert response.json()["error"]["code"] == CommonErrorCodes.VALIDATION_ERROR
         issues = response.json()["error"]["issues"]
         assert len(issues) == 2
         assert issues == [
             {
                 "field": "conversation_id",
-                "code": ValidationCode.FIELD_REQUIRED,
+                "code": ValidationErrorCodes.FIELD_REQUIRED,
             },
-            {"field": "message", "code": ValidationCode.FIELD_REQUIRED},
+            {"field": "message", "code": ValidationErrorCodes.FIELD_REQUIRED},
         ]
 
     _assert_error_contract(response)
@@ -133,7 +195,7 @@ def test_chat_llm_unavailable_returns_contract(client, monkeypatch):
     )
     assert response.status_code == 503
     body = response.json()
-    assert body["error"]["code"] == LLMCode.UNAVAILABLE
+    assert body["error"]["code"] == LLMErrorCodes.UNAVAILABLE
     _assert_error_contract(response)
 
 
@@ -159,5 +221,23 @@ def test_chat_save_history_failure_returns_chat_save_failed(client, monkeypatch)
 
     assert response.status_code == 500
     body = response.json()
-    assert body["error"]["code"] == ChatCode.SAVE_FAILED
+    assert body["error"]["code"] == ChatErrorCodes.SAVE_FAILED
     _assert_error_contract(response)
+
+
+def test_chat_success_contract(client, monkeypatch):
+    monkeypatch.setattr(ChatRepository, "get_history", _empty_history)
+    monkeypatch.setattr(ChatRepository, "save_history", AsyncMock())
+    monkeypatch.setattr(Agent, "run", _fake_agent_run)
+    token = _session_token(client)
+
+    response = client.post(
+        "/v1/chat",
+        headers={"Authorization": f"Bearer {token}"},
+        json={"conversation_id": "conv", "message": "hi"},
+    )
+
+    assert response.status_code == 200
+    _assert_success_contract(response, ChatSuccessCodes.RESPONSE_SENT)
+    _assert_data_present(response)
+    assert response.json()["success"]["data"]["message"] == "answer"

@@ -39,9 +39,7 @@ def test_request_code_returns_success(service, repo_create, repo_get):
     repo_get.get_valid_code.return_value = None
     repo_create.create_verification_code.return_value = "123456"
 
-    result = service.request_code("user@example.com")
-
-    assert result.status == "success"
+    service.request_code("user@example.com")
     repo_create.create_verification_code.assert_called_once_with("user@example.com")
 
 

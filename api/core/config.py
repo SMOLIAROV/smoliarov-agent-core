@@ -1,57 +1,39 @@
 from datetime import timedelta
 from typing import Optional
 
-from pydantic import computed_field
+from pydantic import BaseModel, Field, computed_field
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 
-class AuthSettings(BaseSettings):
-    model_config = SettingsConfigDict(
-        env_prefix="AUTH__",
-        env_file=".env",
-        env_file_encoding="utf-8",
-        extra="ignore",
-    )
-
-    TOKEN_SECRET: Optional[str] = None
-    TOKEN_TTL_DAYS: int = 1
+class AuthSettings(BaseModel):
+    TOKEN_SECRET: str = Field(..., min_length=32)
+    TOKEN_TTL_DAYS: int = Field(default=1, gt=0)
 
 
-class RedisSettings(BaseSettings):
-    model_config = SettingsConfigDict(
-        env_prefix="REDIS__",
-        env_file=".env",
-        env_file_encoding="utf-8",
-        extra="ignore",
-    )
-
-    HOST: str = "localhost"
-    PORT: int = 6379
+class RedisSettings(BaseModel):
+    HOST: str = Field(default="localhost")
+    PORT: int = Field(default=6379)
     PASSWORD: Optional[str] = None
 
     @computed_field
     @property
-    def URL(self) -> str:
-        return f"redis://:{self.PASSWORD}@{self.HOST}:{self.PORT}/0"
+    def url(self) -> str:
+        if self.PASSWORD:
+            return f"redis://:{self.PASSWORD}@{self.HOST}:{self.PORT}/0"
+        return f"redis://{self.HOST}:{self.PORT}/0"
 
 
-class DatabaseSettings(BaseSettings):
-    model_config = SettingsConfigDict(
-        env_prefix="DB__",
-        env_file=".env",
-        env_file_encoding="utf-8",
-        extra="ignore",
-    )
 
-    HOST: str = "localhost"
-    PORT: int = 5432
-    USER: str = "postgres"
-    PASSWORD: Optional[str] = None
-    NAME: Optional[str] = None
+class DatabaseSettings(BaseModel):
+    HOST: str = Field(default="localhost")
+    PORT: int = Field(default=5432)
+    USER: str = Field(default="postgres")
+    PASSWORD: str = Field(...)
+    NAME: str = Field(...)
 
     @computed_field
     @property
-    def URL(self) -> str:
+    def url(self) -> str:
         return (
             f"postgresql://{self.USER}:{self.PASSWORD}"
             f"@{self.HOST}:{self.PORT}/{self.NAME}"
@@ -66,15 +48,16 @@ class Settings(BaseSettings):
         extra="ignore",
     )
 
-    DEBUG: Optional[bool] = False
+    DEBUG: bool = False
     WIDGET_URL: Optional[str] = None
-    AUTH_TOKEN_SECRET: Optional[str] = None
-    CODE_TTL: timedelta = timedelta(minutes=5)
-    VERIFICATION_CODE_INTERVAL: timedelta = timedelta(seconds=30)
+    CODE_TTL: timedelta = Field(default=timedelta(minutes=5), gt=timedelta(0))
+    VERIFICATION_CODE_INTERVAL: timedelta = Field(
+        default=timedelta(seconds=30), gt=timedelta(0)
+    )
 
-    DB: DatabaseSettings = DatabaseSettings()
-    REDIS: RedisSettings = RedisSettings()
-    AUTH: AuthSettings = AuthSettings()
+    DB: DatabaseSettings
+    REDIS: RedisSettings
+    AUTH: AuthSettings
 
 
 settings = Settings()

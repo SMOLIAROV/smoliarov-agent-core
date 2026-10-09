@@ -7,7 +7,7 @@ class BaseCode:
             cls._prefix = prefix
         for name, value in list(vars(cls).items()):
             if name.isupper() and isinstance(value, str) and not name.startswith("_"):
-                setattr(cls, name, f"{cls._prefix}{value}")
+                setattr(cls, name, f"{cls._prefix}.{value}")
 
     @classmethod
     def all(cls) -> list[str]:

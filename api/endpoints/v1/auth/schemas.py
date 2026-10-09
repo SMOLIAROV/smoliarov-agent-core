@@ -33,7 +33,3 @@ class AuthOut(BaseModel):
 
 class AuthStatusOut(BaseModel):
     status: Literal["success", "error"]
-
-
-class SessionValidationOut(BaseModel):
-    valid: bool

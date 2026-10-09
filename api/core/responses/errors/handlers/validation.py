@@ -4,10 +4,10 @@ from fastapi.exceptions import RequestValidationError
 from starlette.requests import Request
 from starlette.responses import JSONResponse
 
-from api.core.responses.errors.constants.codes.common import CommonCode
-from api.core.responses.errors.constants.codes.validation import (
+from api.core.responses.codes.errors.common import CommonErrorCodes
+from api.core.responses.codes.errors.validation import (
     PYDANTIC_TYPE_TO_CODE,
-    ValidationCode,
+    ValidationErrorCodes,
 )
 
 
@@ -24,12 +24,14 @@ async def validation_error_handler(
             {
                 "field": ".".join(str(p) for p in field_parts),
                 "code": PYDANTIC_TYPE_TO_CODE.get(
-                    err.get("type", ""), ValidationCode.INVALID
+                    err.get("type", ""), ValidationErrorCodes.INVALID
                 ),
             }
         )
 
     return JSONResponse(
         status_code=HTTPStatus.UNPROCESSABLE_ENTITY,
-        content={"error": {"code": CommonCode.VALIDATION_ERROR, "issues": issues}},
+        content={
+            "error": {"code": CommonErrorCodes.VALIDATION_ERROR, "issues": issues}
+        },
     )

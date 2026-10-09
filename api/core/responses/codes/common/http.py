@@ -1,4 +1,4 @@
-from api.core.responses.errors.constants.codes.base import BaseCode
+from api.core.responses.codes.base import BaseCode
 
 
 class HttpCode(BaseCode, prefix="HTTP."):

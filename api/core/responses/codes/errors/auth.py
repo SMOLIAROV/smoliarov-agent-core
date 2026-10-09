@@ -1,7 +1,7 @@
-from api.core.responses.errors.constants.codes.base import BaseCode
+from api.core.responses.codes.base import BaseCode
 
 
-class AuthCode(BaseCode, prefix="AUTH."):
+class AuthErrorCodes(BaseCode, prefix="AUTH"):
     EMAIL_ALREADY_EXISTS = "EMAIL_ALREADY_EXISTS"
     INVALID_VERIFICATION_CODE = "INVALID_VERIFICATION_CODE"
     SESSION_NOT_FOUND = "SESSION_NOT_FOUND"

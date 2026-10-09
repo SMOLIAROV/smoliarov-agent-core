@@ -1,11 +1,11 @@
 from http import HTTPStatus
 
-from api.core.responses.errors.constants.codes import CommonCode
+from api.core.responses.codes.errors import CommonErrorCodes
 
 
 class AppError(Exception):
     status_code: int = HTTPStatus.INTERNAL_SERVER_ERROR
-    code: str = CommonCode.INTERNAL_ERROR
+    code: str = CommonErrorCodes.INTERNAL_ERROR
     detail: str = "Internal server error"
 
     def __init__(self, detail: str | None = None) -> None:
