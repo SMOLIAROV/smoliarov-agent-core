@@ -23,7 +23,6 @@ class RedisSettings(BaseModel):
         return f"redis://{self.HOST}:{self.PORT}/0"
 
 
-
 class DatabaseSettings(BaseModel):
     HOST: str = Field(default="localhost")
     PORT: int = Field(default=5432)
