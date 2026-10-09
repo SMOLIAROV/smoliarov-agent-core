@@ -50,6 +50,8 @@ jobs:
       DB__PASSWORD: ${{ secrets.PG_PASSWORD }}
       DB__NAME: ${{ secrets.PG_DB }}
       AUTH__TOKEN_SECRET: ${{ secrets.AUTH_TOKEN_SECRET }}
+      REDIS__HOST: localhost
+      REDIS__PORT: 6379
 
     steps:
       - name: Checkout
