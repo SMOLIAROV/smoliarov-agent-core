@@ -109,64 +109,119 @@ Set `REDIS__HOST=redis` in `.env` before starting. The API listens on port
 
 ## API (prefix `/v1`)
 
-### Health
+### Response envelope
 
-| Method | Path | Description |
-|--------|------|-------------|
-| `GET` | `/v1/health` | Liveness check; returns `{ "status": "ok" }` |
+Successful responses use a `success` envelope. The `code` is always present;
+`data` is included only when the response has a payload:
 
-### Auth
+```json
+{"success": {"code": "AUTH.LOGIN", "data": {"session_token": "..."}}}
+```
 
-| Method | Path | Body | Response |
-|--------|------|------|----------|
-| `POST` | `/v1/auth` | `{}` for anonymous auth, or `{ "email": "user@example.com" }` to request an email code | `{ "session_token": "..." }` for anonymous auth, `{ "status": "success" }` for email auth |
-| `POST` | `/v1/auth/resend` | `{ "email": "user@example.com" }` | `{ "status": "success" }` |
-| `POST` | `/v1/auth/verif` | `{ "email": "user@example.com", "code": "123456" }` | `{ "session_token": "..." }` |
-| `POST` | `/v1/auth/validate` | Session token in the `Authorization` header | `{ "valid": true }` |
+Responses without a payload omit `data`:
 
-Typical email flow:
+```json
+{"success": {"code": "HEALTH.OK"}}
+```
 
-1. `POST /v1/auth` with an email. A six-digit code is generated; email delivery
-   is not implemented yet, so the code is printed by the API process.
-2. If needed, `POST /v1/auth/resend` with the same email to request another
-   code. Resend requests have a 30-second cooldown.
-3. `POST /v1/auth/verif` with the email and code to receive a session token.
-4. Send the token in the `Authorization` header to protected endpoints.
-
-Invalid or expired codes return `400`; a resend during the cooldown returns
-`429`. Sessions expire according to `AUTH__TOKEN_TTL_DAYS`.
-
-### Chat
-
-| Method | Path | Auth | Body |
-|--------|------|------|------|
-| `POST` | `/v1/chat` | Session token required | `{ "conversation_id": "...", "message": "..." }` |
-
-The response is `{ "message": "..." }`. Conversation history is stored in Redis.
-
-## Error contract
-
-All API errors are returned under a single envelope:
+Errors use an `error` envelope. HTTP 422 validation errors also include an
+`issues` array; other error responses contain only `code`:
 
 ```json
 {"error": {"code": "AUTH.SESSION_NOT_FOUND"}}
 ```
 
-For validation failures (HTTP 422), the response also includes `issues`:
+### Health
+
+| Method | Path | Response |
+|--------|------|----------|
+| `GET` | `/v1/health` | `200` — `{"success": {"code": "HEALTH.OK"}}` |
+
+### Auth
+
+| Method | Path | Body | Response |
+|--------|------|------|----------|
+| `POST` | `/v1/auth` | `{}` for anonymous auth, or `{ "email": "user@example.com" }` to request an email code | `200` — `AUTH.LOGIN` with `data.session_token`; `201` — `AUTH.VERIFICATION_CODE_SENT` |
+| `POST` | `/v1/auth/resend` | `{ "email": "user@example.com" }` | `201` — `AUTH.VERIFICATION_CODE_RESENT` |
+| `POST` | `/v1/auth/verif` | `{ "email": "user@example.com", "code": "123456" }` | `200` — `AUTH.LOGIN` with `data.session_token` |
+| `POST` | `/v1/auth/validate` | Session token in the `Authorization` header | `200` — `AUTH.SESSION_VALID` |
+
+Typical email flow:
+
+1. `POST /v1/auth` with an email. A six-digit code is generated; email delivery
+   is not implemented yet, so the code is printed by the API process. The
+   response is HTTP 201:
+
+   ```json
+   {"success": {"code": "AUTH.VERIFICATION_CODE_SENT"}}
+   ```
+
+2. If needed, `POST /v1/auth/resend` with the same email to request another
+   code. Resend requests have a 30-second cooldown. The response is HTTP 201:
+
+   ```json
+   {"success": {"code": "AUTH.VERIFICATION_CODE_RESENT"}}
+   ```
+
+3. `POST /v1/auth/verif` with the email and code to receive a session token.
+   The response is HTTP 200:
+
+   ```json
+   {"success": {"code": "AUTH.LOGIN", "data": {"session_token": "..."} }}
+   ```
+
+4. Send the token in the `Authorization` header to protected endpoints.
+
+Invalid or expired codes return `400`; a resend during the cooldown returns
+`429`. Sessions expire according to `AUTH__TOKEN_TTL_DAYS`. Requests that fail
+validation return `422`.
+
+### Chat
+
+| Method | Path | Auth | Body | Response |
+|--------|------|------|------|----------|
+| `POST` | `/v1/chat` | Session token required | `{ "conversation_id": "...", "message": "..." }` | `200` — `CHAT.RESPONSE_SENT` with `data.message` |
+
+Conversation history is stored in Redis.
+
+## Error contract
+
+Successful responses use the following envelope:
 
 ```json
-{"error": {"code": "VALIDATION_ERROR", "issues": [{"field": "email", "code": "FIELD_REQUIRED"}]}}
+{"success": {"code": "CHAT.RESPONSE_SENT", "data": {"message": "..."} }}
+```
+
+`success.code` is always present and identifies the response. `success.data` is
+omitted when the response has no payload.
+
+Errors are returned under a single envelope:
+
+```json
+{"error": {"code": "AUTH.SESSION_NOT_FOUND"}}
+```
+
+For validation failures (HTTP 422), `issues` is also included:
+
+```json
+{"error": {"code": "VALIDATION_ERROR", "issues": [{"field": "email", "code": "INVALID_TYPE"}]}}
 ```
 
 Rules:
 
 - `error.code` is always present.
-- `error.issues` is present only for HTTP 422 validation errors.
-- Domain and infrastructure errors return only `{"error": {"code": "..."}}`.
+- `error.issues` is present only for HTTP 422 validation errors; each issue contains a `field` and a validation `code`.
+- Domain, infrastructure, and unexpected errors return `{"error": {"code": "..."}}`.
 - Legacy fields such as `detail`, `msg`, `input`, and `type` are never returned to clients.
 - Error codes use the project namespace convention, for example: `AUTH.SESSION_NOT_FOUND`, `HTTP.404`, `LLM.UNAVAILABLE`, `VALIDATION_ERROR`.
 
-When `DEBUG=true`, unexpected exceptions may include an additional `error.debug` field with traceback information for local debugging. In production, `DEBUG` must remain `false`, and the response is reduced to `{"error": {"code": "INTERNAL_ERROR"}}`.
+Endpoint-specific errors include `AUTH.VERIFICATION_CODE_COOLDOWN` (429),
+`AUTH.VERIFICATION_CODE_DELIVERY_FAILED` (500),
+`AUTH.INVALID_VERIFICATION_CODE` (400), `AUTH.SESSION_NOT_FOUND`,
+`AUTH.SESSION_REVOKED`, and `AUTH.SESSION_EXPIRED` (401), `LLM.BAD_RESPONSE`
+(400), `LLM.UNAVAILABLE` (503), `LLM.TIMEOUT` (504), and `CHAT.SAVE_FAILED`
+(500). Unexpected exceptions return HTTP 500 with
+`{"error": {"code": "INTERNAL_ERROR"}}`.
 
 ## Tests
 
