@@ -82,7 +82,7 @@ def test_auth_anonymous_returns_token(client):
 def test_auth_email_request_returns_success(client):
     response = client.post("/v1/auth", json={"email": f"{uuid4()}@example.com"})
 
-    assert response.status_code == 200
+    assert response.status_code == 201
     _assert_success_contract(response, AuthSuccessCodes.VERIFICATION_CODE_SENT)
     _assert_data_absent(response)
 
@@ -93,7 +93,7 @@ def test_auth_resend_returns_success(client):
         json={"email": f"{uuid4()}@example.com"},
     )
 
-    assert response.status_code == 200
+    assert response.status_code == 201
     _assert_success_contract(response, AuthSuccessCodes.VERIFICATION_CODE_RESENT)
     _assert_data_absent(response)
 
@@ -173,7 +173,7 @@ def test_auth_verification_code_too_short_returns_too_short(client):
 def test_auth_wrong_verification_code_returns_400(client):
     email = f"{uuid4()}@example.com"
     request_response = client.post("/v1/auth", json={"email": email})
-    assert request_response.status_code == 200
+    assert request_response.status_code == 201
     _assert_success_contract(
         request_response,
         AuthSuccessCodes.VERIFICATION_CODE_SENT,
@@ -378,7 +378,7 @@ def test_auth_full_email_flow_returns_valid_session(client, monkeypatch):
         "/v1/auth",
         json={"email": "user@example.com"},
     )
-    assert request_response.status_code == 200
+    assert request_response.status_code == 201
     _assert_success_contract(
         request_response,
         AuthSuccessCodes.VERIFICATION_CODE_SENT,

@@ -11,12 +11,12 @@ class SuccessLogin(SuccessResponse):
 
 
 class SuccessVerificationCodeSent(SuccessResponse):
-    status_code = HTTPStatus.CREATED
+    status_code: ClassVar[int] = HTTPStatus.CREATED
     code: ClassVar[str] = AuthSuccessCodes.VERIFICATION_CODE_SENT
 
 
 class SuccessResendVerificationCode(SuccessVerificationCodeSent):
-    status_code = HTTPStatus.CREATED
+    status_code: ClassVar[int] = HTTPStatus.CREATED
     code: ClassVar[str] = AuthSuccessCodes.VERIFICATION_CODE_RESENT
 
 
